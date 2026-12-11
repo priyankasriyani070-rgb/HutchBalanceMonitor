@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build Hutch Balance Monitor APK
     runs-on: ubuntu-latest
 
     steps:
@@ -33,32 +33,51 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Check project files
+      - name: Extract Android project ZIP
         run: |
-          ls -la
-          test -d app || {
-            echo "ERROR: app folder is missing"
-            exit 1
-          }
-          test -f gradlew || {
-            echo "ERROR: gradlew file is missing"
-            exit 1
-          }
+          ZIP_FILE=$(find . -maxdepth 1 -type f \
+            -name 'HutchBalanceMonitor-Android-Source*.zip' \
+            -print -quit)
 
-      - name: Build APK
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Source ZIP not found!"
+            ls -la
+            exit 1
+          fi
+
+          mkdir -p source
+          unzip -q "$ZIP_FILE" -d source
+
+          PROJECT_DIR=$(find source -name settings.gradle.kts \
+            -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ] || [ ! -d "$PROJECT_DIR/app" ]; then
+            echo "ERROR: Android app folder not found in ZIP!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Build Debug APK
         run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon :app:assembleDebug
+          gradle -p "$PROJECT_DIR" \
+            --no-daemon \
+            :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: HutchBalanceMonitor-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: source/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
