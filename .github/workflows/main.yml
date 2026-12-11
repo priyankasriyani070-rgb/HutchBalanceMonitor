@@ -3,9 +3,13 @@ name: Android APK Build
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   pull_request:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -27,15 +31,29 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+
+      - name: Check project files
+        run: |
+          ls -la
+          test -d app || {
+            echo "ERROR: app folder is missing"
+            exit 1
+          }
+          test -f gradlew || {
+            echo "ERROR: gradlew file is missing"
+            exit 1
+          }
 
       - name: Build APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
