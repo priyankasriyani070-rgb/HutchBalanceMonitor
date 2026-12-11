@@ -3,13 +3,9 @@ name: Android APK Build
 
 on:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
   pull_request:
-    branches:
-      - main
-      - master
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -33,10 +29,14 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: ''
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -50,8 +50,7 @@ jobs:
             -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Source ZIP not found!"
-            ls -la
+            echo "Source ZIP not found"
             exit 1
           fi
 
@@ -62,7 +61,7 @@ jobs:
             -printf '%h\n' | head -n 1)
 
           if [ -z "$PROJECT_DIR" ] || [ ! -d "$PROJECT_DIR/app" ]; then
-            echo "ERROR: Android app folder not found in ZIP!"
+            echo "Android app folder not found"
             exit 1
           fi
 
@@ -70,9 +69,14 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          gradle -p "$PROJECT_DIR" \
-            --no-daemon \
-            :app:assembleDebug
+          cd "$PROJECT_DIR"
+
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew --no-daemon :app:assembleDebug
+          else
+            gradle --no-daemon :app:assembleDebug
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
